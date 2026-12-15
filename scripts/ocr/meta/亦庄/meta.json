@@ -34,6 +34,9 @@
    "direction": "宋家庄",
    "service": "weekend",
    "legend": {}
+  },
+  "亦庄-宋家庄-3": {
+   "service": "weekday"
   }
  }
 }

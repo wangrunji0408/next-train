@@ -58,14 +58,18 @@ def drop_phantom_minutes(times):
 
 
 def drop_isolated_leading(times):
-    """Drop legend digits read as times far before the first real train."""
+    """Drop legend digits read as times far before the first real train.
+
+    Only a short leading prefix is treated as legend noise.  A >2h gap in the
+    middle of a real timetable (for example when OCR missed one hour) must not
+    delete all earlier departures.
+    """
     out = list(times)
-    while len(out) > 1:
-        gap = next((i for i in range(len(out) - 1)
-                    if to_minutes(out[i + 1]) - to_minutes(out[i]) > 120), None)
-        if gap is None:
+    for index in range(len(out) - 1):
+        if to_minutes(out[index + 1]) - to_minutes(out[index]) > 120:
+            if index + 1 <= 5:
+                return out[index + 1:]
             break
-        out = out[gap + 1:]
     return out
 
 
@@ -97,7 +101,11 @@ def export_line(line, src_path, out_path):
             times = drop_isolated_leading(times)
             if not times:
                 continue
-            service = m.get('service')
+            # build_one() has already applied _images and per-panel metadata.
+            # Prefer those values so multi-panel posters keep their service
+            # even when the file-level meta has none (e.g. line 18).
+            direction = rec.get('direction') or m.get('direction')
+            service = rec.get('service') or m.get('service')
             operating_time = SERVICE.get(service) if service else None
             if operating_time == '工作日' and line == '大兴机场':
                 operating_time = '平日'
@@ -105,7 +113,7 @@ def export_line(line, src_path, out_path):
                 'filename': os.path.basename(rec['source']),
                 'route': rec['line'],
                 'station': rec['station'],
-                'destination': m.get('direction'),
+                'destination': direction,
                 'operating_time': operating_time,
                 'schedule_times': times,
             })

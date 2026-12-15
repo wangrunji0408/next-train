@@ -206,8 +206,13 @@ def estimate_digit_height(comps):
     for c in comps:
         if c['size'] < 20:
             continue
-        if c['w'] > 1.9 * c['h']:
-            continue          # horizontal rule / banner
+        if c['w'] > 0.85 * c['h']:
+            # Printed minute digits are clearly taller than wide.  Square-ish
+            # components are Chinese labels or the coloured ring markers; a
+            # busy poster has hundreds of those, and letting them into the
+            # mode makes the estimated digit height collapse to the tiny
+            # legend digits.
+            continue
         if c['h'] > 8 * max(1, c['w']):
             continue
         hs.append(c['h'])

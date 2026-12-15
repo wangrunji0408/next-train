@@ -2,12 +2,16 @@
  "1": {
   "direction": "国家图书馆",
   "service": "weekday",
-  "legend": {"purple": "国家图书馆"}
+  "legend": {
+   "purple": "国家图书馆"
+  }
  },
  "2": {
   "direction": "郭公庄、阎村东",
   "service": "weekday",
-  "legend": {"red": "阎村东"}
+  "legend": {
+   "red": "阎村东"
+  }
  },
  "3": {
   "direction": "国家图书馆",
@@ -18,5 +22,18 @@
   "direction": "郭公庄",
   "service": "weekend",
   "legend": {}
+ },
+ "_images": {
+  "9-国家图书馆-1": {
+   "direction": "郭公庄、阎村东"
+  },
+  "9-国家图书馆-2": {
+   "direction": "郭公庄",
+   "service": "weekend"
+  },
+  "9-郭公庄-2": {
+   "direction": "国家图书馆",
+   "service": "weekend"
+  }
  }
 }

@@ -9,9 +9,8 @@ Usage:
 import argparse
 import os
 import sys
-import threading
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ocr'))
@@ -23,9 +22,35 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()
 PREP_DIR = os.path.join(ROOT, 'work', 'prep')
 FALLBACK_LINES = {'燕房', '大兴机场'}
+# Line 19 posters are 5107 px wide.  Keeping the resize step for that line
+# avoids the main engine mistaking the two side-by-side layouts for two
+# independent tables.  All other lines are parsed from the original image:
+# the colour-preserving path is needed for the coloured hour cells and the
+# per-panel glyph templates.
+PREP_LINES = {'19'}
 ALL_LINES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13',
              '14', '15', '16', '17', '18', '19', 'S1', '亦庄', '八通', '大兴机场',
              '房山', '昌平', '燕房', '首都机场']
+
+
+def _parse_task(task):
+    line, p, mm, oo = task
+    try:
+        if line in PREP_LINES:
+            dst = os.path.join(PREP_DIR,
+                               os.path.basename(p).rsplit('.', 1)[0] + '.jpg')
+            prep(p, dst)
+            rs = parse_line.build_one(dst, mm, oo, orig=p)
+        else:
+            rs = parse_line.build_one(p, mm, oo, orig=p)
+    except Exception as e:  # noqa: BLE001
+        return line, [], [dict(source=os.path.relpath(p, ROOT), error=repr(e)[:300])]
+    rep = []
+    for r in rs:
+        rep.append(dict(source=r['source'], id=r['id'], n_times=len(r['times']),
+                        stats=r.pop('_stats'), issues=r.pop('_issues'),
+                        flags=r.pop('_flags')))
+    return line, rs, rep
 
 
 def build_lines(lines, jobs=4):
@@ -38,28 +63,11 @@ def build_lines(lines, jobs=4):
             tasks.append((line, p, mm, oo))
 
     results = defaultdict(lambda: ([], []))
-    lock = threading.Lock()
 
-    def work(task):
-        line, p, mm, oo = task
-        dst = os.path.join(PREP_DIR, os.path.basename(p).rsplit('.', 1)[0] + '.jpg')
-        try:
-            prep(p, dst)
-            rs = parse_line.build_one(dst, mm, oo, orig=p)
-        except Exception as e:  # noqa: BLE001
-            return line, [], [dict(source=os.path.relpath(p, ROOT), error=repr(e)[:300])]
-        rep = []
-        for r in rs:
-            rep.append(dict(source=r['source'], id=r['id'], n_times=len(r['times']),
-                            stats=r.pop('_stats'), issues=r.pop('_issues'),
-                            flags=r.pop('_flags')))
-        return line, rs, rep
-
-    with ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
-        for line, rs, rep in ex.map(work, tasks):
-            with lock:
-                results[line][0].extend(rs)
-                results[line][1].extend(rep)
+    with ProcessPoolExecutor(max_workers=max(1, jobs)) as ex:
+        for line, rs, rep in ex.map(_parse_task, tasks):
+            results[line][0].extend(rs)
+            results[line][1].extend(rep)
 
     for line in lines:
         parse_line.write_line(line, *results[line])
